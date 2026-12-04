@@ -1,0 +1,12 @@
+/target
+**/target
+*.dll
+*.so
+*.dylib
+*.pdb
+*.exe
+!**/testdata/**
+Cargo.lock.bak
+/dist
+.idea/
+.vscode/

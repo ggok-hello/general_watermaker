@@ -1,0 +1,14 @@
+[package]
+name = "wm-jni"
+version = "0.1.0"
+edition = "2021"
+description = "JNI 动态库：供 Java 通过 System.loadLibrary 进程内调用"
+
+[lib]
+name = "hidden_wm_jni"
+crate-type = ["cdylib"]
+
+[dependencies]
+wm-core = { path = "../wm-core" }
+jni = { workspace = true }
+image = { workspace = true }

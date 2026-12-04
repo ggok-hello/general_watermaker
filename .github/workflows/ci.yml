@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, ubuntu-24.04-arm, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --workspace --release
+      - name: Test (workspace)
+        run: cargo test --workspace --release
+      - name: Clippy
+        run: cargo clippy --workspace -- -D warnings
+        continue-on-error: true
+      - name: Upload artifacts (JNI + CLI + server)
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-wm-${{ matrix.os }}
+          path: |
+            target/release/hidden_wm_jni.*
+            target/release/libhidden_wm_jni.*
+            target/release/hidden-wm*
+          if-no-files-found: ignore
+
+  bench-smoke:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Bench smoke (800x600 only, 宽松上限)
+        run: cargo bench -p wm-core -- --measurement-time 10 800x600
+        continue-on-error: true

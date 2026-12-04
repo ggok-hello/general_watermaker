@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package hiddenwm.v1;
+
+// 隐藏水印 gRPC 服务。
+// 错误映射：参数错 → InvalidArgument；图像解码失败 → InvalidArgument(detail)；
+// 未找到水印 → NotFound；容量不足 → FailedPrecondition；内部错误 → Internal。
+
+enum Algo {
+  ALGO_UNSPECIFIED = 0;
+  ALGO_LSB = 1;  // LSB 像素域：最快，仅适合无损传输
+  ALGO_DCT = 2;  // DCT 频域：抗 JPEG（默认）
+}
+
+enum EccMode {
+  ECC_UNSPECIFIED = 0;
+  ECC_NONE = 1;
+  ECC_HAMMING = 2;
+  ECC_RS = 3;
+}
+
+enum OutputFormat {
+  FORMAT_UNSPECIFIED = 0;
+  FORMAT_PNG = 1;
+  FORMAT_JPEG = 2;
+}
+
+message CommonParams {
+  Algo algo = 1;
+  double strength = 2;       // DCT 强度 α，默认 24
+  fixed64 key = 3;           // 键控置换密钥，0 = 禁用置换
+  EccMode ecc = 4;
+  OutputFormat output_format = 5;
+  int32 quality = 6;         // JPEG 质量 1-100
+  int32 lsb_depth = 7;       // LSB 深度 1/2，默认 1
+}
+
+message EmbedTextRequest {
+  bytes image = 1;
+  string text = 2;
+  CommonParams params = 3;
+}
+
+message EmbedImageRequest {
+  bytes image = 1;
+  bytes watermark = 2;
+  uint32 wm_width = 3;       // 0 = 自动
+  CommonParams params = 4;
+}
+
+message EmbedReply {
+  bytes image = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+  string format = 4;
+  double elapsed_ms = 5;
+  uint64 capacity_bits = 6;
+  uint64 used_bits = 7;
+  uint32 repeats = 8;
+  string request_id = 9;
+}
+
+message ExtractTextRequest {
+  bytes image = 1;
+  Algo algo = 2;
+  fixed64 key = 3;
+  int32 lsb_depth = 4;
+}
+
+message ExtractTextReply {
+  string text = 1;
+  double confidence = 2;
+  uint32 corrected_errors = 3;
+  uint32 repeats = 4;
+  double elapsed_ms = 5;
+  string request_id = 6;
+}
+
+message ExtractImageRequest {
+  bytes image = 1;
+  Algo algo = 2;
+  fixed64 key = 3;
+  int32 lsb_depth = 4;
+}
+
+message ExtractImageReply {
+  bytes image = 1;           // PNG 字节
+  uint32 wm_width = 2;
+  uint32 wm_height = 3;
+  double confidence = 4;
+  double elapsed_ms = 5;
+  string request_id = 6;
+}
+
+message HealthRequest {}
+message HealthReply {
+  string version = 1;
+  bool ready = 2;
+}
+
+service HiddenWm {
+  rpc EmbedText(EmbedTextRequest) returns (EmbedReply);
+  rpc EmbedImage(EmbedImageRequest) returns (EmbedReply);
+  rpc ExtractText(ExtractTextRequest) returns (ExtractTextReply);
+  rpc ExtractImage(ExtractImageRequest) returns (ExtractImageReply);
+  // 批量：客户端流水式发送，服务端按完成顺序回传（gRPC 流控天然背压）
+  rpc BatchEmbedText(stream EmbedTextRequest) returns (stream EmbedReply);
+  rpc BatchExtractText(stream ExtractTextRequest) returns (stream ExtractTextReply);
+  rpc Health(HealthRequest) returns (HealthReply);
+}

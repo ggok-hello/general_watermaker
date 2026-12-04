@@ -1,0 +1,20 @@
+[package]
+name = "wm-core"
+version = "0.1.0"
+edition = "2021"
+description = "隐藏水印核心算法库：LSB / DCT 盲水印，纯函数无 IO 依赖"
+
+[dependencies]
+image = { workspace = true }
+rayon = { workspace = true }
+thiserror = { workspace = true }
+crc32fast = { workspace = true }
+reed-solomon = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "perf"
+harness = false
